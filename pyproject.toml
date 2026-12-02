@@ -17,16 +17,15 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Topic :: Scientific/Engineering :: Physics",
 ]
+# Runtime dependencies are only what the package imports, so the compose-api image (docker/compose.Dockerfile) holds
+# the package without the dashboard. The dashboard is the `dashboard` extra.
 dependencies = [
     "bigraph-schema>=0.0.60",
     "process-bigraph>=0.0.66",
     "numpy>=1.24",
-    # Workspace tooling (lint, schema validation, report rendering)
-    "pyyaml>=6.0",
-    "jsonschema[format-nongpl]>=4.21",
-    "jinja2>=3.1",
-    "pypdf>=4.0",
-    "vivarium-workbench",
+    # The package's composites and visualizations modules import it (composite_generator, the Visualization base
+    # class), and the package's __init__ imports both, so without it the package does not import at all.
+    "viva-superpowers",
 ]
 
 [project.optional-dependencies]
@@ -34,12 +33,31 @@ dependencies = [
 # in vanilla CI — installed on demand / in the Docker image. Tests needing them
 # skip via tests/conftest.py when absent.
 sim = ["viva-mem3dg", "viva-readdy"]
-dev = ["pytest>=7.4", "pytest-cov>=4.1", "pytest-timeout>=2.1"]
+# Workspace tooling: the dashboard (`vivarium-workbench serve`, scripts/serve.sh), lint, schema validation, report
+# rendering. A local `uv sync` installs it through the default `workbench` group below.
+dashboard = [
+    "pyyaml>=6.0",
+    "jsonschema[format-nongpl]>=4.21",
+    "jinja2>=3.1",
+    "pypdf>=4.0",
+    "vivarium-workbench",
+]
+# CI installs `.[dev]` (workspace-ci.yml), which needs the workspace lint and the dashboard tooling too.
+dev = ["viva-membrane-actin-composite[dashboard]", "pytest>=7.4", "pytest-cov>=4.1", "pytest-timeout>=2.1"]
 demo = ["plotly>=5.18", "matplotlib>=3.7", "bigraph-viz>=0.0.30"]
 
 [project.urls]
 Homepage = "https://github.com/vivarium-collective/viva-membrane-actin-composite"
 Issues = "https://github.com/vivarium-collective/viva-membrane-actin-composite/issues"
+
+# `uv sync` installs default groups, not extras, so this group carries the dashboard extra into a local environment;
+# the compose image's `uv sync --no-default-groups` leaves it out. Groups are not package metadata, so
+# `pip install viva-membrane-actin-composite` stays lean.
+[dependency-groups]
+workbench = ["viva-membrane-actin-composite[dashboard]"]
+
+[tool.uv]
+default-groups = ["workbench"]
 
 [tool.setuptools.packages.find]
 include = ["pbg_membrane_actin_composite*"]
@@ -53,3 +71,5 @@ include = ["pbg_membrane_actin_composite*"]
 viva-mem3dg = { git = "https://github.com/vivarium-collective/viva-mem3dg.git" }
 viva-readdy = { git = "https://github.com/vivarium-collective/viva-readdy.git" }
 vivarium-workbench = { git = "https://github.com/vivarium-collective/vivarium-workbench.git", branch = "main" }
+# The same source vivarium-workbench, viva-mem3dg and viva-readdy declare for it (uv refuses two forms of one URL).
+viva-superpowers = { git = "https://github.com/vivarium-collective/viva-superpowers.git", branch = "main" }
